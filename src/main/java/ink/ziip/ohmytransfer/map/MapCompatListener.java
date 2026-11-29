@@ -3,6 +3,8 @@ package ink.ziip.ohmytransfer.map;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import ink.ziip.ohmytransfer.OhMyTransferPlugin;
 import ink.ziip.ohmytransfer.config.Settings;
+import ink.ziip.ohmytransfer.util.Scheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -16,7 +18,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.plugin.messaging.Messenger;
 import org.bukkit.plugin.messaging.PluginMessageListener;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,7 +37,7 @@ public final class MapCompatListener implements Listener, PluginMessageListener 
 
     private final OhMyTransferPlugin plugin;
     private final Set<String> outgoing = new HashSet<>();
-    private final Map<UUID, BukkitRunnable> xaeroRetries = new HashMap<>();
+    private final Map<UUID, ScheduledTask> xaeroRetries = new HashMap<>();
     private final Map<UUID, MapCompatProtocol.WorldInfoRequest> worldInfoFormats = new HashMap<>();
 
     private int joinRepeat;
@@ -108,7 +109,7 @@ public final class MapCompatListener implements Listener, PluginMessageListener 
     }
 
     private void stop() {
-        xaeroRetries.values().forEach(BukkitRunnable::cancel);
+        xaeroRetries.values().forEach(Scheduler::cancel);
         xaeroRetries.clear();
         Messenger messenger = Bukkit.getMessenger();
         for (String channel : outgoing) {
@@ -154,7 +155,7 @@ public final class MapCompatListener implements Listener, PluginMessageListener 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         UUID playerId = event.getPlayer().getUniqueId();
-        BukkitRunnable retry = xaeroRetries.remove(playerId);
+        ScheduledTask retry = xaeroRetries.remove(playerId);
         if (retry != null) {
             retry.cancel();
         }
@@ -204,20 +205,19 @@ public final class MapCompatListener implements Listener, PluginMessageListener 
         }
         UUID playerId = player.getUniqueId();
         xaeroRetries.computeIfAbsent(playerId, id -> {
-            BukkitRunnable retry = new BukkitRunnable() {
-                private int remaining = joinRepeat - 1;
-
-                @Override
-                public void run() {
-                    // Do not send on a replacement connection, and always use the current world.
-                    if (Bukkit.getPlayer(playerId) != player || !sendXaero(player) || --remaining == 0) {
-                        cancel();
-                        xaeroRetries.remove(playerId, this);
+            int[] remaining = {joinRepeat - 1};
+            ScheduledTask[] holder = new ScheduledTask[1];
+            holder[0] = Scheduler.runEntityTimer(plugin, player, () -> {
+                // Do not send on a replacement connection, and always use the current world.
+                if (Bukkit.getPlayer(playerId) != player || !sendXaero(player) || --remaining[0] == 0) {
+                    ScheduledTask current = holder[0];
+                    if (current != null) {
+                        current.cancel();
                     }
+                    xaeroRetries.remove(playerId, current);
                 }
-            };
-            retry.runTaskTimer(plugin, XAERO_RETRY_TICKS, XAERO_RETRY_TICKS);
-            return retry;
+            }, XAERO_RETRY_TICKS, XAERO_RETRY_TICKS);
+            return holder[0];
         });
     }
 

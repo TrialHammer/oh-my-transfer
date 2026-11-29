@@ -1,5 +1,6 @@
 package ink.ziip.ohmytransfer.command;
 
+import ink.ziip.ohmytransfer.util.Scheduler;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.command.PluginIdentifiableCommand;
 import org.bukkit.entity.Player;
@@ -34,7 +35,7 @@ public final class OmtCommandRegistration {
         });
 
         // Normal startup fires COMMANDS before the first tick. PlugMan's enable path does not.
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        Scheduler.runGlobal(plugin, () -> {
             if (nativeLabels.isEmpty()) {
                 registerFallback();
             }

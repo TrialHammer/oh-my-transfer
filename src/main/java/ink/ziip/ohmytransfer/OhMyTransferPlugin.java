@@ -9,6 +9,7 @@ import ink.ziip.ohmytransfer.listener.TicketVerifyListener;
 import ink.ziip.ohmytransfer.map.MapCompatListener;
 import ink.ziip.ohmytransfer.ticket.NonceCache;
 import ink.ziip.ohmytransfer.ticket.TransferTicketService;
+import ink.ziip.ohmytransfer.util.Scheduler;
 import ink.ziip.ohmytransfer.wormholes.WormholesBridge;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -62,7 +63,7 @@ public final class OhMyTransferPlugin extends JavaPlugin {
         commandRegistration = new OmtCommandRegistration(this, new OmtCommand(this, tickets), suggestionFilter);
         commandRegistration.start();
 
-        getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+        Scheduler.runAsyncTimer(this, () -> {
             long now = System.currentTimeMillis();
             nonces.purgeExpired(now);
             listener.purgeStaleCookieClears(now);
