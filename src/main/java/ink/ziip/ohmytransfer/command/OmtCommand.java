@@ -91,7 +91,7 @@ public final class OmtCommand {
         Settings settings = plugin.settings();
         String remaining = prefix.toLowerCase(Locale.ROOT);
         return settings.servers().keySet().stream()
-                .filter(name -> !name.equals(settings.serverId()) && name.toLowerCase(Locale.ROOT).startsWith(remaining))
+                .filter(name -> !settings.isLocalServer(name) && name.toLowerCase(Locale.ROOT).startsWith(remaining))
                 .toList();
     }
 

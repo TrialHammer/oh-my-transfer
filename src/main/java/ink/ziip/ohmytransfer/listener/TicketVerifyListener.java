@@ -97,7 +97,7 @@ public final class TicketVerifyListener implements Listener {
 
         try {
             TransferTicket ticket = TicketCodec.decode(cookie, settings.secret());
-            TicketCodec.validate(ticket, settings.serverId(), playerId, name, settings.identityMatch(),
+            TicketCodec.validate(ticket, settings.serverIds(), playerId, name, settings.identityMatch(),
                     System.currentTimeMillis(), settings.clockSkewMillis(), nonces);
             pendingCookieClears.put(playerId, System.currentTimeMillis());
             plugin.getLogger().info("Allowed " + name + ": valid ticket from " + ticket.issuerId());

@@ -42,9 +42,28 @@ class TransferTicketServiceTest {
     }
 
     @Test
+    void writesTicketToAliasWithPrimaryIssuerId() throws Exception {
+        Settings source = settings();
+        AtomicReference<byte[]> stored = new AtomicReference<>();
+        service.writeTicket(source, "beta", PLAYER_ID, "Player", (key, value) -> stored.set(value));
+
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("""
+                server-id: [survival, beta]
+                secret: "%s"
+                """.formatted(Base64.getEncoder().encodeToString(source.secret())));
+        Settings receiver = Settings.load(yaml);
+        TransferTicket ticket = TicketCodec.decode(stored.get(), receiver.secret());
+        assertEquals("alpha", ticket.issuerId());
+        assertEquals("beta", ticket.targetId());
+        TicketCodec.validate(ticket, receiver.serverIds(), PLAYER_ID, "Player", receiver.identityMatch(),
+                ticket.issuedAtMillis(), 0, new NonceCache());
+    }
+
+    @Test
     void unknownAndLocalTargetsNeverWrite() throws Exception {
         Settings settings = settings();
-        for (String target : new String[]{"missing", "alpha"}) {
+        for (String target : new String[]{"missing", "alpha", "lobby"}) {
             assertThrows(TransferTicketService.Failure.class, () ->
                     service.writeTicket(settings, target, PLAYER_ID, "Player", (key, value) -> fail("unexpected write")));
         }
@@ -64,10 +83,12 @@ class TransferTicketServiceTest {
     private static Settings settings() throws Exception {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.loadFromString("""
-                server-id: alpha
+                server-id: [alpha, lobby]
                 secret: "%s"
                 servers:
                   alpha:
+                    host: "127.0.0.1"
+                  lobby:
                     host: "127.0.0.1"
                   beta:
                     host: "127.0.0.1"

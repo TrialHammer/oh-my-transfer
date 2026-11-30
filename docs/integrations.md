@@ -6,7 +6,7 @@
 
 ## 地图模组
 
-在参与同步的后端启用 `map-compat.enabled`，再让客户端重连。Xaero、Diorama、JourneyMap 和 VoxelMap 可以用服务器发送的世界 ID 区分世界。改变 `server-id`、世界 UUID 或识别设置可能改变地图保存位置，启用前先备份客户端地图和路标。
+在参与同步的后端启用 `map-compat.enabled`，再让客户端重连。Xaero、Diorama、JourneyMap 和 VoxelMap 可以用服务器发送的世界 ID 区分世界。改变 `server-id` 的主名称、世界 UUID 或识别设置可能改变地图保存位置，启用前先备份客户端地图和路标。只增加别名并保持第一项不变，不会改变世界 ID。
 
 世界 ID 不会合并客户端分别按服务器条目保存的地图。建议玩家从固定入口进服，再通过插件切换服务器。支持服务端身份的 VoxelMap 客户端可用共享的 `voxelmap-server-identity`，各后端仍应使用不同的 `server-id`。如果已安装 VoxelMap 服务端插件，在它的配置中设置 `serverIdentity`。MapModCompanion 或 JourneyMap 服务端插件接管的频道不会重复发送。
 

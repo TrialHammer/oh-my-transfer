@@ -13,6 +13,8 @@ import java.io.UncheckedIOException;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -101,14 +103,21 @@ public final class TicketCodec {
         }
     }
 
+    public static void validate(TransferTicket ticket, String expectedTarget, UUID expectedPlayer, String expectedName,
+                                IdentityMatch identityMatch, long nowMillis, long skewMillis, NonceCache nonces)
+            throws TicketRejectedException {
+        validate(ticket, List.of(expectedTarget), expectedPlayer, expectedName, identityMatch, nowMillis, skewMillis,
+                nonces);
+    }
+
     /**
      * Checks that a signature-verified ticket is meant for this server and player, is within its validity
      * window and has not been used before. Marks the nonce as used only if every other check passes.
      */
-    public static void validate(TransferTicket ticket, String expectedTarget, UUID expectedPlayer, String expectedName,
-                                IdentityMatch identityMatch, long nowMillis, long skewMillis, NonceCache nonces)
-            throws TicketRejectedException {
-        if (!ticket.targetId().equals(expectedTarget)) {
+    public static void validate(TransferTicket ticket, Collection<String> expectedTargets, UUID expectedPlayer,
+                                String expectedName, IdentityMatch identityMatch, long nowMillis, long skewMillis,
+                                NonceCache nonces) throws TicketRejectedException {
+        if (!expectedTargets.contains(ticket.targetId())) {
             throw new TicketRejectedException(Reason.WRONG_TARGET, ticket.targetId());
         }
         boolean uuidMatches = ticket.playerId().equals(expectedPlayer);

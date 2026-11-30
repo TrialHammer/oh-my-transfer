@@ -11,6 +11,8 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -18,7 +20,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 public record Settings(
-        String serverId,
+        List<String> serverIds,
         byte[] secret,
         NamespacedKey cookieKey,
         long ticketTtlMillis,
@@ -60,12 +62,20 @@ public record Settings(
         }
     }
 
+    /** Primary ID used for outgoing tickets and stable map world IDs. */
+    public String serverId() {
+        return serverIds.getFirst();
+    }
+
+    public boolean isLocalServer(String name) {
+        return serverIds.contains(name);
+    }
+
     /**
      * @throws IllegalArgumentException if the configuration is invalid
      */
     public static Settings load(FileConfiguration config) {
-        String serverId = config.getString("server-id", "").trim();
-        checkServerName(serverId, "server-id");
+        List<String> serverIds = loadServerIds(config);
 
         byte[] secret;
         try {
@@ -128,7 +138,7 @@ public record Settings(
         }
 
         return new Settings(
-                serverId,
+                serverIds,
                 secret,
                 cookieKey,
                 Math.max(1, config.getLong("ticket-ttl-seconds", 30)) * 1000L,
@@ -151,6 +161,29 @@ public record Settings(
                         Map.copyOf(wormholesServers)),
                 Collections.unmodifiableMap(servers)
         );
+    }
+
+    private static List<String> loadServerIds(FileConfiguration config) {
+        if (!(config.get("server-id") instanceof List<?> ids)) {
+            String name = config.getString("server-id", "").trim();
+            checkServerName(name, "server-id");
+            return List.of(name);
+        }
+
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("server-id must contain at least one server name");
+        }
+        Set<String> names = new LinkedHashSet<>();
+        for (int i = 0; i < ids.size(); i++) {
+            String path = "server-id[" + i + "]";
+            if (!(ids.get(i) instanceof String value)) {
+                throw new IllegalArgumentException(path + " must be a server name string");
+            }
+            String name = value.trim();
+            checkServerName(name, path);
+            names.add(name);
+        }
+        return List.copyOf(names);
     }
 
     private static void checkServerName(String name, String path) {

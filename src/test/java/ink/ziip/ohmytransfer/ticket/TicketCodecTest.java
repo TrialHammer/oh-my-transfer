@@ -4,6 +4,7 @@ import ink.ziip.ohmytransfer.ticket.TicketRejectedException.Reason;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -83,6 +84,18 @@ class TicketCodecTest {
         TransferTicket t = valid();
         assertEquals(Reason.WRONG_TARGET,
                 rejection(() -> TicketCodec.validate(t, "creative", PLAYER, "Notch", IdentityMatch.UUID, NOW, SKEW, new NonceCache())));
+    }
+
+    @Test
+    void matchesOnlyConfiguredTargetNames() throws Exception {
+        List<String> targets = List.of("survival", "smp");
+        NonceCache nonces = new NonceCache();
+        TicketCodec.validate(valid(), targets, PLAYER, "Notch", IdentityMatch.UUID, NOW, SKEW, nonces);
+        TicketCodec.validate(ticket("smp", NOW, NOW + 30_000, (byte) 2), targets, PLAYER, "Notch",
+                IdentityMatch.UUID, NOW, SKEW, nonces);
+        TransferTicket wrong = ticket("SMP", NOW, NOW + 30_000, (byte) 3);
+        assertEquals(Reason.WRONG_TARGET, rejection(() ->
+                TicketCodec.validate(wrong, targets, PLAYER, "Notch", IdentityMatch.UUID, NOW, SKEW, nonces)));
     }
 
     @Test

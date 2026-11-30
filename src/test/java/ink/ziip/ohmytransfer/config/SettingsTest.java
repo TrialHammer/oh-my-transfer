@@ -5,6 +5,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +15,42 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsTest {
 
     private static final String SECRET = Base64.getEncoder().encodeToString(new byte[32]);
+
+    @Test
+    void singleServerIdIsStillSupported() throws Exception {
+        Settings settings = load("");
+        assertEquals("survival", settings.serverId());
+        assertEquals(List.of("survival"), settings.serverIds());
+        assertEquals("123", loadWithSecret("server-id: 123\n").serverId());
+    }
+
+    @Test
+    void firstServerIdIsPrimaryAndAllNamesMatchExactly() throws Exception {
+        Settings settings = loadWithSecret("""
+                server-id:
+                  - survival
+                  - " smp "
+                  - old-survival
+                  - survival
+                """);
+        assertEquals("survival", settings.serverId());
+        assertEquals(List.of("survival", "smp", "old-survival"), settings.serverIds());
+        for (String id : settings.serverIds()) {
+            assertTrue(settings.isLocalServer(id));
+        }
+        assertFalse(settings.isLocalServer("SMP"));
+        assertFalse(settings.isLocalServer("creative"));
+    }
+
+    @Test
+    void rejectsEmptyOrInvalidServerIds() {
+        for (String value : List.of("[]", "[survival, '']", "[survival, 'two words']", "[survival, old.survival]",
+                "[survival, ReLoAd]", "[survival, null]", "[survival, 123]", "{primary: survival}")) {
+            var error = assertThrows(IllegalArgumentException.class,
+                    () -> loadWithSecret("server-id: " + value + "\n"), value);
+            assertTrue(error.getMessage().contains("server-id"), error.getMessage());
+        }
+    }
 
     @Test
     void floodgateBypassDefaultsToEnabled() throws Exception {
@@ -89,12 +126,12 @@ class SettingsTest {
     }
 
     private static Settings load(String extra) throws InvalidConfigurationException {
+        return loadWithSecret("server-id: survival\n" + extra);
+    }
+
+    private static Settings loadWithSecret(String yaml) throws InvalidConfigurationException {
         YamlConfiguration config = new YamlConfiguration();
-        config.loadFromString("""
-                server-id: survival
-                secret: "%s"
-                %s
-                """.formatted(SECRET, extra));
+        config.loadFromString("secret: \"" + SECRET + "\"\n" + yaml);
         return Settings.load(config);
     }
 }

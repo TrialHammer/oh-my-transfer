@@ -121,7 +121,7 @@ public final class WormholesBridge implements Listener {
                 return;
             }
             String targetId = settings.wormholes().targetId(peer);
-            if (targetId.isBlank() || !settings.servers().containsKey(targetId) || targetId.equals(settings.serverId())) {
+            if (targetId.isBlank() || !settings.servers().containsKey(targetId) || settings.isLocalServer(targetId)) {
                 deny(api, event, player, "Wormholes 目标 " + peer + " 未对应有效的 OMT 目标服");
                 return;
             }

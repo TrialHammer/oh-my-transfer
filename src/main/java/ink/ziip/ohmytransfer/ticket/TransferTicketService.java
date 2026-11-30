@@ -23,7 +23,7 @@ public final class TransferTicketService {
         if (target == null) {
             throw new Failure("未知服务器: " + targetId, null);
         }
-        if (targetId.equals(settings.serverId())) {
+        if (settings.isLocalServer(targetId)) {
             throw new Failure(targetId + " 就是当前服务器", null);
         }
 
