@@ -1,3 +1,5 @@
+config-version: 1
+
 # 本服标识，可填单个名称或 YAML 列表（如 server-id: [lobby, hub]）。
 # 列表第一项是主名称，用于签发票据和生成地图世界 ID。
 # 其他服务器的 servers 中，指向本服的键名必须与这里任一名称完全一致。

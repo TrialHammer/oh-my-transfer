@@ -9,6 +9,8 @@ import ink.ziip.ohmytransfer.ticket.TransferTicket;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.connection.PlayerLoginConnection;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
+import net.kyori.adventure.text.Component;
+import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -45,7 +47,8 @@ public final class TicketVerifyListener implements Listener {
     private final NonceCache nonces;
     private final FloodgateSupport floodgateSupport;
     /** Players whose validated ticket cookie should be cleared at the next writable phase. */
-    private final Map<UUID, Long> pendingCookieClears = new ConcurrentHashMap<>();
+    private record CookieClear(NamespacedKey key, long created) {}
+    private final Map<UUID, CookieClear> pendingCookieClears = new ConcurrentHashMap<>();
 
     public TicketVerifyListener(OhMyTransferPlugin plugin, NonceCache nonces) {
         this.plugin = plugin;
@@ -66,6 +69,10 @@ public final class TicketVerifyListener implements Listener {
         UUID playerId = event.getUniqueId();
         String name = event.getName();
         Settings settings = plugin.settings();
+        if (settings == null) {
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Component.text("服务器传送配置不可用。"));
+            return;
+        }
 
         if (settings.bypassUuids().contains(playerId)) {
             plugin.getLogger().info("Allowed " + name + ": bypass UUID");
@@ -99,7 +106,7 @@ public final class TicketVerifyListener implements Listener {
             TransferTicket ticket = TicketCodec.decode(cookie, settings.secret());
             TicketCodec.validate(ticket, settings.serverIds(), playerId, name, settings.identityMatch(),
                     System.currentTimeMillis(), settings.clockSkewMillis(), nonces);
-            pendingCookieClears.put(playerId, System.currentTimeMillis());
+            pendingCookieClears.put(playerId, new CookieClear(settings.cookieKey(), System.currentTimeMillis()));
             plugin.getLogger().info("Allowed " + name + ": valid ticket from " + ticket.issuerId());
         } catch (TicketRejectedException e) {
             plugin.getLogger().warning("Denied " + name + ": " + e.getMessage());
@@ -116,11 +123,12 @@ public final class TicketVerifyListener implements Listener {
     public void onConfigure(AsyncPlayerConnectionConfigureEvent event) {
         PlayerConfigurationConnection connection = event.getConnection();
         UUID playerId = connection.getProfile().getId();
-        if (playerId == null || pendingCookieClears.remove(playerId) == null) {
+        CookieClear pending = playerId == null ? null : pendingCookieClears.remove(playerId);
+        if (pending == null) {
             return;
         }
         try {
-            connection.storeCookie(plugin.settings().cookieKey(), new byte[0]);
+            connection.storeCookie(pending.key(), new byte[0]);
         } catch (IllegalStateException e) {
             plugin.getLogger().fine("Could not clear ticket cookie for "
                     + connection.getProfile().getName() + ": " + e.getMessage());
@@ -130,11 +138,12 @@ public final class TicketVerifyListener implements Listener {
     /** Fallback for any join path that skips the configuration phase. */
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        if (pendingCookieClears.remove(event.getPlayer().getUniqueId()) == null) {
+        CookieClear pending = pendingCookieClears.remove(event.getPlayer().getUniqueId());
+        if (pending == null) {
             return;
         }
         try {
-            event.getPlayer().storeCookie(plugin.settings().cookieKey(), new byte[0]);
+            event.getPlayer().storeCookie(pending.key(), new byte[0]);
         } catch (IllegalStateException e) {
             plugin.getLogger().fine("Could not clear ticket cookie for "
                     + event.getPlayer().getName() + ": " + e.getMessage());
@@ -142,7 +151,7 @@ public final class TicketVerifyListener implements Listener {
     }
 
     public void purgeStaleCookieClears(long nowMillis) {
-        pendingCookieClears.values().removeIf(createdAt -> createdAt + CLEAR_COOKIE_TTL_MILLIS < nowMillis);
+        pendingCookieClears.values().removeIf(pending -> pending.created() + CLEAR_COOKIE_TTL_MILLIS < nowMillis);
     }
 
     /** Returns the ticket cookie, or {@code null} if the client has none or did not answer in time. */

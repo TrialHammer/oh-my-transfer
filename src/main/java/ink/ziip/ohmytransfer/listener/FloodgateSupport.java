@@ -5,7 +5,9 @@ import org.bukkit.plugin.Plugin;
 import org.geysermc.floodgate.api.FloodgateApi;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import java.util.logging.Logger;
 
 /**
  * Optional Floodgate integration. Floodgate types are only touched after the plugin is present, so
@@ -14,6 +16,7 @@ import java.util.function.Predicate;
 final class FloodgateSupport {
 
     private final Predicate<UUID> floodgatePlayerCheck;
+    private final AtomicBoolean reportedFailure = new AtomicBoolean();
 
     FloodgateSupport(Predicate<UUID> floodgatePlayerCheck) {
         this.floodgatePlayerCheck = floodgatePlayerCheck;
@@ -32,7 +35,7 @@ final class FloodgateSupport {
                         + "Floodgate ticket bypass is disabled.");
                 return null;
             }
-            return new FloodgateSupport(api::isFloodgatePlayer);
+            return new FloodgateSupport(id -> floodgate.isEnabled() && api.isFloodgatePlayer(id));
         } catch (LinkageError | RuntimeException e) {
             Bukkit.getLogger().warning("Floodgate is installed but its API is unavailable: " + e);
             return null;
@@ -40,6 +43,14 @@ final class FloodgateSupport {
     }
 
     boolean isFloodgatePlayer(UUID playerId) {
-        return floodgatePlayerCheck.test(playerId);
+        try {
+            return floodgatePlayerCheck.test(playerId);
+        } catch (RuntimeException | LinkageError exception) {
+            if (reportedFailure.compareAndSet(false, true)) {
+                Logger.getLogger(FloodgateSupport.class.getName())
+                        .warning("Floodgate could not identify a player. Standard ticket checks still apply.");
+            }
+            return false;
+        }
     }
 }

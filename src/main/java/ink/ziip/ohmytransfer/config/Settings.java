@@ -44,6 +44,15 @@ public record Settings(
     /** Names taken by literal subcommands of /omt. */
     private static final Set<String> RESERVED_SERVER_NAMES = Set.of("reload");
 
+    public Settings {
+        secret = secret.clone();
+    }
+
+    @Override
+    public byte[] secret() {
+        return secret.clone();
+    }
+
     public record Target(String host, int port) {
     }
 
@@ -75,6 +84,17 @@ public record Settings(
      * @throws IllegalArgumentException if the configuration is invalid
      */
     public static Settings load(FileConfiguration config) {
+        for (String section : List.of("receiver", "servers", "map-compat")) {
+            if (config.contains(section) && !config.isConfigurationSection(section)) {
+                throw new IllegalArgumentException(section + " must be a YAML map");
+            }
+        }
+        if (config.contains("receiver.require-ticket") && !config.isBoolean("receiver.require-ticket")) {
+            throw new IllegalArgumentException("receiver.require-ticket must be true or false");
+        }
+        if (!config.isString("secret")) {
+            throw new IllegalArgumentException("secret must be a Base64 string");
+        }
         List<String> serverIds = loadServerIds(config);
 
         byte[] secret;
@@ -141,8 +161,8 @@ public record Settings(
                 serverIds,
                 secret,
                 cookieKey,
-                Math.max(1, config.getLong("ticket-ttl-seconds", 30)) * 1000L,
-                Math.max(0, config.getLong("clock-skew-seconds", 5)) * 1000L,
+                secondsToMillis(config, "ticket-ttl-seconds", 30, 1),
+                secondsToMillis(config, "clock-skew-seconds", 5, 0),
                 config.getBoolean("receiver.require-ticket", true),
                 identityMatch,
                 Set.copyOf(bypass),
@@ -161,6 +181,15 @@ public record Settings(
                         Map.copyOf(wormholesServers)),
                 Collections.unmodifiableMap(servers)
         );
+    }
+
+    private static long secondsToMillis(FileConfiguration config, String path, long fallback, long min) {
+        long seconds = Math.max(min, config.getLong(path, fallback));
+        // Leave ample headroom when adding a wall-clock timestamp to the duration.
+        if (seconds > Long.MAX_VALUE / 2_000) {
+            throw new IllegalArgumentException(path + " is too large");
+        }
+        return seconds * 1_000;
     }
 
     private static List<String> loadServerIds(FileConfiguration config) {

@@ -3,19 +3,26 @@ package ink.ziip.ohmytransfer.config;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 class ConfigUpdaterTest {
+    @TempDir Path directory;
 
     /** A config.yml written by an older plugin version: no receiver.match-by, user-edited values. */
     private static final String OLD_CONFIG = """
@@ -125,5 +132,57 @@ class ConfigUpdaterTest {
         YamlConfiguration saved = load(config.saveToString());
         assertTrue(saved.isConfigurationSection("receiver"));
         assertFalse(saved.contains("servers"));
+    }
+
+    @Test
+    void legacyConfigKeepsItsSecretAndTargetsDuringUpgrade() throws Exception {
+        Path file = directory.resolve("config.yml");
+        Files.writeString(file, OLD_CONFIG);
+        byte[] before = Settings.load(load(OLD_CONFIG)).secret();
+        Settings settings = prepare(file, false);
+        assertArrayEquals(before, settings.secret());
+        assertEquals(Set.of("lobby"), settings.servers().keySet());
+        assertEquals(1, load(Files.readString(file)).getInt("config-version"));
+        try (var files = Files.list(directory)) {
+            Path backup = files.filter(path -> path.toString().endsWith(".bak")).findFirst().orElseThrow();
+            assertEquals(OLD_CONFIG, Files.readString(backup));
+        }
+    }
+
+    @Test
+    void badSurprisingOrFutureConfigIsNotRewritten() throws Exception {
+        Path file = directory.resolve("config.yml");
+        for (String invalid : List.of("receiver: [", "receiver: false", "config-version: 42", "secret: 5",
+                "ticket-ttl-seconds: 9223372036854775807")) {
+            String text = OLD_CONFIG + "\n" + invalid;
+            Files.writeString(file, text);
+            assertThrows(IllegalArgumentException.class, () -> prepare(file, true));
+            assertEquals(text, Files.readString(file));
+        }
+        try (var files = Files.list(directory)) {
+            assertEquals(1, files.count(), "invalid edits do not cause backups or staged replacements");
+        }
+    }
+
+    @Test
+    void onlyStartupMayGenerateASecret() throws Exception {
+        Path file = directory.resolve("config.yml");
+        String noSecret = "server-id: test\nsecret: ''\n";
+        Files.writeString(file, noSecret);
+        assertThrows(IllegalArgumentException.class, () -> prepare(file, false));
+        assertEquals(noSecret, Files.readString(file));
+        Settings initial = prepare(file, true);
+        assertEquals(Settings.MIN_SECRET_BYTES, initial.secret().length);
+        assertArrayEquals(initial.secret(), prepare(file, false).secret());
+        byte[] exposed = initial.secret();
+        exposed[0] ^= 1;
+        assertArrayEquals(initial.secret(), prepare(file, false).secret());
+    }
+
+    private Settings prepare(Path file, boolean allowSecretGeneration) throws Exception {
+        try (var resource = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            return ConfigUpdater.load(file, Objects.requireNonNull(resource).readAllBytes(),
+                    allowSecretGeneration, Logger.getAnonymousLogger());
+        }
     }
 }

@@ -17,6 +17,7 @@ import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -108,6 +109,18 @@ public final class OmtCommand {
     }
 
     int transfer(CommandSender sender, Player player, String serverName) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            var task = player.getScheduler().run(plugin, scheduled -> transferOwned(sender, player, serverName), null);
+            if (task == null) {
+                sender.sendMessage(Component.text("玩家已离线，未发起传送", NamedTextColor.RED));
+                return 0;
+            }
+            return Command.SINGLE_SUCCESS;
+        }
+        return transferOwned(sender, player, serverName);
+    }
+
+    private int transferOwned(CommandSender sender, Player player, String serverName) {
         Settings.Target target;
         try {
             target = tickets.writeTicket(plugin.settings(), player, serverName);
