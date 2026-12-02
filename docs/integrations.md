@@ -1,17 +1,22 @@
-# 接入其他插件与模组
+# 可选集成
+
+直接用 `/omt` 转服不需要下面这些插件。按实际部署选用一项即可。[默认配置](../src/main/resources/config.yml)
 
 ## Floodgate
 
-目标服装有 Floodgate 时，`receiver.floodgate-bypass` 允许它识别的基岩版玩家免票据直连。若目标服要求所有玩家都持票，将此选项设为 `false`。
+接收服装有 Floodgate 时，默认的 `receiver.floodgate-bypass: true` 让 Floodgate 识别的基岩版玩家免票据。要让所有玩家持票，同时设 `receiver.require-ticket: true`、`receiver.floodgate-bypass: false` 和 `receiver.bypass-uuids: []`。
 
 ## 地图模组
 
-在参与同步的后端启用 `map-compat.enabled`，再让客户端重连。Xaero、Diorama、JourneyMap 和 VoxelMap 可以用服务器发送的世界 ID 区分世界。改变 `server-id` 的主名称、世界 UUID 或识别设置可能改变地图保存位置，启用前先备份客户端地图和路标。只增加别名并保持第一项不变，不会改变世界 ID。
+开启 `map-compat.enabled`，让玩家重连。Xaero、Diorama、JourneyMap 和 VoxelMap 可用世界 ID 区分不同后端的世界。先备份客户端地图和路标，再改变主 `server-id`、世界 UUID 或地图识别设置。追加别名且不动首项不会改变世界 ID。
 
-世界 ID 不会合并客户端分别按服务器条目保存的地图。建议玩家从固定入口进服，再通过插件切换服务器。支持服务端身份的 VoxelMap 客户端可用共享的 `voxelmap-server-identity`，各后端仍应使用不同的 `server-id`。如果已安装 VoxelMap 服务端插件，在它的配置中设置 `serverIdentity`。MapModCompanion 或 JourneyMap 服务端插件接管的频道不会重复发送。
+世界 ID 不会自动合并按不同服务器条目保存的旧地图。建议玩家从固定入口进服，再用插件切换。支持服务端身份的 VoxelMap 客户端可跨服共用 `map-compat.voxelmap-server-identity`，各后端的 `server-id` 仍须不同。已安装 VoxelMap 服务端插件时由其设置 `serverIdentity`。MapModCompanion 或 JourneyMap 服务端插件接管的频道不会重复发送。
 
 ## Wormholes 跨服门
 
-在两端安装 OhMyTransfer 和 Wormholes，保留目标端票据校验，配置相同的共享密钥和 Cookie 键。启用 Wormholes 的穿越 API，并使用原生 `packet` 传送，代理模式不会携带传送 Cookie。让对端名对应 OhMyTransfer 的目标 ID。名称不同时，在源服配置 `wormholes.server-map`，双向门在两端分别设置。
+1. 在两端安装 OhMyTransfer 和 Wormholes。保留目标服票据校验，统一密钥和 Cookie 键。
+2. 保持 `wormholes.enabled: true`。在 Wormholes 启用穿越 API 和原生 `packet` 模式，代理模式不走 OhMyTransfer 票据流程。
+3. 若跨服门的对端名和 OhMyTransfer 目标 ID 不同，在源服用 `wormholes.server-map` 映射。在双向门两端分别配置。
+4. 穿门测试。若源服装有 AuthMe，玩家先完成登录。
 
-穿门时插件为玩家写入票据。源服装有 AuthMe 时，玩家须先登录。Wormholes 的直接连接命令不走穿越事件，所以桥接开启时请通过跨服门或 `/omt <目标>` 转服。有关穿越 API 和传送模式，见 [Wormholes 配置参考](https://docs.volmitsoftware.com/wormholes/01-installation-configuration)。
+Wormholes 的直接连接命令不会触发穿越签票，改走跨服门或 `/omt <目标>`。桥接已在 Wormholes 3.1.5 验证。[Wormholes 配置参考](https://docs.volmitsoftware.com/wormholes/01-installation-configuration)

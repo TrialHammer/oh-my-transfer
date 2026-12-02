@@ -1,5 +1,11 @@
-# 构建与兼容性
+# 构建 OhMyTransfer
 
-使用 JDK 21 或更新版本和 Maven。在仓库根目录运行 `mvn clean package`，JAR 位于 `target/`。仅运行测试时使用 `mvn test`。
+在仓库根目录，用 JDK 21 或更新版本和 Maven 构建。
 
-编译目标见 [pom.xml](../pom.xml)。插件需要 Paper 1.21.7 起提供的登录阶段 Cookie API，客户端也要支持原生 Transfer 和 Cookie，并与目标服兼容。运行时 Java 版本以对应 Paper 服务端的要求为准。Wormholes 桥接在 3.1.5 上验证过。
+```bash
+mvn clean package
+```
+
+安装 `target/OhMyTransfer-1.0.0.jar`。只跑测试用 `mvn test`。
+
+构建输出 Java 21 字节码，编译接口是 Paper 1.21.7 的登录 Cookie API。Java 运行时以所用服务端要求为准。构建成功不会替代对端配置或客户端兼容性检查。[pom.xml](../pom.xml) · [双服部署](setup.md)
