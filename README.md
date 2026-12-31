@@ -1,21 +1,17 @@
 # OhMyTransfer
 
-输入 `/server survival` 就能从大厅去生存服。不用 Velocity 或 BungeeCord：源服发起 Minecraft 原生转服，目标服在登录时校验票据。
+[简体中文](README.zh-CN.md)
 
-## 安装
+Run `/server survival` to leave the lobby for a survival server. OhMyTransfer uses Minecraft’s native transfer and cookie support. The source sends a ticket and the destination reads it at login. You can allow direct lobby logins and require a ticket for survival without running Velocity or BungeeCord.
 
-需要 Paper 或 Folia，插件基于 Paper 1.21.7 API。只在参与转服的后端安装 JAR。要接收转服的服务器在 `server.properties` 中开启 `accepts-transfers=true`。[构建 JAR](docs/building.md)
+## Install and transfer
 
-先按[大厅和生存服示例](docs/setup.md)配置两边的 ID、客户端可达地址和共享密钥。客户端也必须支持原生 Transfer 和 Cookie。
+Install the [plugin JAR](docs/building.md) only on participating Paper or Folia backends. On each receiver, set `accepts-transfers=true` in `server.properties`. Follow the [two-server setup](docs/setup.md) for IDs, client addresses and the shared secret. Clients need native Transfer and Cookie support.
 
-## 命令
-
-`/omt` 和 `/server` 都可用。如果 `/server` 被别的插件占用，用 `/omt` 或 `/ohmytransfer:server`。
-
-| 命令 | 作用 | 权限 |
+| Command | Action | Permission |
 | --- | --- | --- |
-| `/omt <目标>` | 将自己传到目标服 | `omt.self` |
-| `/omt <玩家> <目标>` | 将指定玩家传到目标服 | `omt.use` |
-| `/omt reload` | 重读配置 | `omt.use` |
+| `/omt <target>` | Transfer yourself. | `omt.self` |
+| `/omt <player> <target>` | Transfer another player. | `omt.use` |
+| `/omt reload` | Reread the configuration. | `omt.use` |
 
-两个权限默认都给 OP。[Floodgate、地图和 Wormholes](docs/integrations.md) · [MIT 许可证](LICENSE)
+Both permissions default to operators. If another plugin owns `/server`, use `/omt` or `/ohmytransfer:server`. See the [Floodgate, map and Wormholes guide](docs/integrations.md) and [MIT license](LICENSE).
